@@ -20,21 +20,18 @@ Sub main()
     viewNames(2) = "{VIEW2}"
 
     For i = 0 To 2
-        If viewNames(i) = "" Then GoTo NextView
+        If viewNames(i) = "" Then GoTo NextView     
 
         Print #fNum, ""
         Print #fNum, "=== " & viewNames(i) & " ==="
 
         ' Step 1: Activate the view and clear selection
-        Part.ActivateView viewNames(i)
         Part.ClearSelection2 True
+        Part.ActivateView viewNames(i)
         Part.ForceRebuild3 False
 
         ' Step 2: Select the view entity as DRAWINGVIEW
-        boolstatus = Part.Extension.SelectByID2( _
-            viewNames(i), "DRAWINGVIEW", _
-            0, 0, 0, _
-            False, 0, Nothing, 0)
+        boolstatus = Part.Extension.SelectByID2( viewNames(i), "DRAWINGVIEW", 0, 0, 0,  False, 0, Nothing, 0)
         Print #fNum, "  SelectByID2 = " & boolstatus
 
         If Not boolstatus Then
@@ -42,11 +39,7 @@ Sub main()
             GoTo NextView
         End If
 
-        ' Step 3: AutoDimension
-        ' FIX 1: Removed EditSelectAll  (method does not exist on IModelDoc2)
-        ' FIX 2: HorizDatum / VertDatum = Nothing, NOT 0
-        '         Passing integer 0 into an Object param causes
-        '         DISP_E_TYPEMISMATCH argErr=1 on HorizDatum
+    
         longstatus = Part.AutoDimension(1, 1, -1, 1, 1)
         Print #fNum, "  AutoDimension result = " & longstatus
 
@@ -55,7 +48,7 @@ Sub main()
 NextView:
     Next i
 
-    ' Final rebuild
+  
     Part.ForceRebuild3 False
     Print #fNum, ""
     Print #fNum, "Done."

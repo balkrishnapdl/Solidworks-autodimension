@@ -39,6 +39,7 @@ Sub main()
             Dim pos As Variant
             On Error Resume Next
             pos = ann.GetPosition()
+            Print #fNum, "pos: " & Format(pos(0)*1000,"0.0") & "," & Format(pos(1)*1000,"0.0") & " mm"
             On Error GoTo 0
 
             If Not IsEmpty(pos) Then

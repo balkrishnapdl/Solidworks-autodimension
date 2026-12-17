@@ -14,7 +14,7 @@ import os
 INPUT_PARTS      = r'C:\Users\PC-09\Desktop\New folder\PairDrop_files_20260623_1531'
 OUTPUT_PARTS     = r'C:\Users\PC-09\Desktop\New folder\output_images'
 OUTPUT_DRAWINGS  = r'C:\Users\PC-09\Desktop\New folder\output_images'
-DRAWING_TEMPLATE = r'C:\Users\PC-09\Desktop\New folder\template.DRWDOT'
+DRAWING_TEMPLATE = r'D:\Balkrishna_solidworks\template.DRWDOT'
 SW_PATH          = r'D:\SOLIDWORKS\2024\SOLIDWORKS Corp\SOLIDWORKS\SLDWORKS.exe'
 
 # ── App-local working directories ───────────────────────────────────────────

@@ -10,7 +10,7 @@ import win32com.client
 INPUT_PARTS      = r'D:\New folder\PairDrop_files_20260623_1531'
 OUTPUT_PARTS     = r'D:\New folder\output_images'
 OUTPUT_DRAWINGS  = r'D:\New folder\output_images'
-DRAWING_TEMPLATE = r'D:\New folder\template.DRWDOT'
+DRAWING_TEMPLATE = r'D:\Balkrishna_solidworks\template.DRWDOT'
 SW_PATH          = r'D:\SOLIDWORKS\2024\SOLIDWORKS Corp\SOLIDWORKS\SLDWORKS.exe'
 
 
@@ -28,6 +28,8 @@ SW_HORIZONTAL_ORDINATE  = 5
 SW_VERTICAL_ORDINATE    = 6
 ORDINATE_LABEL_OFFSET   = 0.025
 
+SW_DISPLAY_MODE_HIDDEN_GREYED = 1  
+SW_DISPLAY_MODE_HIDDEN        = 2 
 
 MACRO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'macros')
 
@@ -90,7 +92,8 @@ def check_configuration():
     missing_macros = [
         name for name in (
             'autodim.bas', 'fillet_chamfer.bas', 'clamp_annotations.bas',
-            'dim_layout.bas', 'collision_check.bas',
+            # 'dim_layout.bas',
+            'collision_check.bas',
         )
         if not os.path.isfile(os.path.join(MACRO_DIR, name))
     ]
@@ -274,10 +277,10 @@ def create_views(swDraw, part_path):
 
     # Recompute layout to fit inside the sheet
     margin = 0.015
-    col1_x = margin + sheet_w * 0.18
-    col2_x = margin + sheet_w * 0.68
+    col1_x = margin + sheet_w * 0.25
+    col2_x = margin + sheet_w * 0.70
     row1_y = margin + sheet_h * 0.20
-    row2_y = margin + sheet_h * 0.70
+    row2_y = margin + sheet_h * 0.60
 
     view_layout_fitted = [
         ('*Front',     col1_x, row1_y),
@@ -379,6 +382,84 @@ def diagnose_views(ready_views):
             print(f'  {name}: GetVisibleComponents error: {e}')
         print(f'  {name:12s} → edges: {edge_count:4d}   vertices: {vertex_count:4d}')
 
+
+def activate_hidden_lines(swApp, ready_views):
+
+    solid_edges_by_view = {}
+
+    for name, view in ready_views:
+        solid_edges = []
+        try:
+            comps = view.GetVisibleComponents
+            comp_list = list(comps) if comps else [None]
+            for comp in comp_list:
+                edges = view.GetVisibleEntities2(comp, VIEW_ENTITY_TYPE_EDGE)
+                if edges:
+                    solid_edges.extend(list(edges))
+        except Exception as e:
+            print(f'  {name}: failed to snapshot solid edges: {e}')
+
+        solid_edges_by_view[name] = solid_edges
+        print(f'  {name}: {len(solid_edges)} solid edges captured before HLV switch')
+
+        try:
+            ok = view.SetDisplayMode3(False, SW_DISPLAY_MODE_HIDDEN_GREYED, True, False)
+            print(f'  {name}: SetDisplayMode3(HIDDEN_GREYED) = {ok}')
+        except Exception as e:
+            print(f'  {name}: SetDisplayMode3 failed: {e}')
+
+    return solid_edges_by_view
+
+
+def strip_hidden_edge_dimensions(swApp, swDraw, ready_views, solid_edges_by_view):
+
+    total_removed = 0
+
+    for name, view in ready_views:
+        solid_edges = solid_edges_by_view.get(name, [])
+
+        try:
+            dims = view.GetDisplayDimensions
+        except Exception as e:
+            print(f'  {name}: GetDisplayDimensions failed: {e}')
+            dims = None
+
+        if dims:
+            for dim in list(dims):
+                try:
+                    ann = dim.GetAnnotation
+                    attached = ann.GetAttachedEntities3
+                except Exception:
+                    continue
+
+                if not attached:
+                    continue
+
+                attached_to_hidden = False
+                for ent in list(attached):
+                    is_solid = False
+                    for solid_ent in solid_edges:
+                        try:
+                            if swApp.IsSame(ent, solid_ent):
+                                is_solid = True
+                                break
+                        except Exception:
+                            pass
+                    if not is_solid:
+                        attached_to_hidden = True
+                        break
+
+                if attached_to_hidden:
+                    try:
+                        if ann.Select3(False, None):
+                            swDraw.Extension.DeleteSelection2(0)
+                            total_removed += 1
+                    except Exception as e:
+                        print(f'  {name}: failed to delete dim on hidden edge: {e}')
+
+    print(f'Total dimensions removed (attached to hidden edges): {total_removed}')
+    swDraw.ForceRebuild3(False)
+    return total_removed
 
 def _get_view_name(view_obj):
     for attr in ('GetName2', 'Name'):
@@ -587,7 +668,11 @@ def process_single_step_file(swApp, step_file_path):
     ready_views = wait_for_all_views(swDraw, views)
     diagnose_views(ready_views)
 
+    solid_edges_by_view = activate_hidden_lines(swApp, ready_views)
+
     run_autodimension_macro(swApp, swDraw, ready_views)
+    strip_hidden_edge_dimensions(swApp, swDraw, ready_views, solid_edges_by_view)
+
     run_fillet_chamfer_macro(swApp, swDraw)
     run_clamp_annotations_macro(swApp, swDraw)
     run_dimension_layout_macro(swApp, swDraw)
